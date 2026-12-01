@@ -127,7 +127,7 @@ app.get('/', (req, res) => {
       <main class="card">
         <div class="top">
           <span>DEVOPS DEPLOYMENT</span>
-          <span class="live">● LIVE</span>
+          <span class="live">🔴 LIVE</span>
         </div>
 
         <h1>Deployment Successful 🚀</h1>
@@ -139,7 +139,7 @@ app.get('/', (req, res) => {
 
         <section class="pipeline">
           <div class="step">
-            <div class="emoji">⌨️</div>
+            <div class="emoji">🛠️</div>
             <p>GitHub</p>
           </div>
           <div class="step">
@@ -160,6 +160,7 @@ app.get('/', (req, res) => {
           <span>Application</span>
           <strong>Node.js + Express</strong>
         </div>
+
         <div class="details" style="margin-top:12px; padding-top:0; border:0">
           <span>Container Port</span>
           <strong>3000</strong>
@@ -172,6 +173,17 @@ app.get('/', (req, res) => {
   `)
 })
 
-app.listen(port, '0.0.0.0', () => {
-  console.log(`App running on port ${port}`)
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'success',
+    message: 'Application is healthy'
+  })
 })
+
+if (require.main === module) {
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`App running on port ${port}`)
+  })
+}
+
+module.exports = app

@@ -1,12 +1,36 @@
-FROM node:24-alpine
+
+# =================================
+# Stage 1: Testing
+# =================================
+FROM node:24-alpine AS testing
 
 WORKDIR /app
 
 COPY package*.json ./
 
-RUN npm install --omit=dev
+RUN npm ci
 
 COPY . .
+
+RUN npm run lint
+
+RUN npm test
+
+
+# =================================
+# Stage 2: Production
+# =================================
+FROM node:24-alpine AS production
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+COPY package*.json ./
+
+RUN npm ci --omit=dev && npm cache clean --force
+
+COPY --from=testing /app/index.js ./index.js
 
 EXPOSE 3000
 

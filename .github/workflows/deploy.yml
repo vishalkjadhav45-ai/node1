@@ -6,13 +6,25 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
 
     steps:
+      # Checkout Source Code
       - name: Checkout Code
         uses: actions/checkout@v4
+
+      # Get Version from package.json
+      - name: Get Image Version
+        id: vars
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       # AWS Authentication
       - name: Configure AWS Credentials
@@ -22,7 +34,7 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-1
 
-      # Login to ECR Public
+      # Login to AWS ECR Public
       - name: Login to AWS ECR Public
         uses: aws-actions/amazon-ecr-login@v2
         with:
@@ -36,36 +48,71 @@ jobs:
           username: vishalkjadhav45
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # Build once and push to both registries
-      - name: Build and Push to Docker Hub and ECR
+      # Login to GitHub Container Registry
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Build Once and Push to Three Registries
+      - name: Build and Push Docker Image
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           tags: |
+            vishalkjadhav45/node1:${{ steps.vars.outputs.version }}
+            vishalkjadhav45/node1:${{ github.sha }}
             vishalkjadhav45/node1:latest
+            public.ecr.aws/q4l6r6d3/node1:${{ steps.vars.outputs.version }}
+            public.ecr.aws/q4l6r6d3/node1:${{ github.sha }}
             public.ecr.aws/q4l6r6d3/node1:latest
+            ghcr.io/vishalkjadhav45-ai/node1:${{ steps.vars.outputs.version }}
+            ghcr.io/vishalkjadhav45-ai/node1:${{ github.sha }}
+            ghcr.io/vishalkjadhav45-ai/node1:latest
 
-      # SSH Setup
+      # Setup SSH
       - name: Setup SSH
         uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.EC2_SSH_KEY }}
 
+      # Add EC2 to Known Hosts
       - name: Add EC2 to Known Hosts
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan -H "${{ secrets.EC2_HOST }}" >> ~/.ssh/known_hosts
 
-      # Deploy to EC2 using Docker Hub
+      # Deploy Commit-Specific Image to EC2
       - name: Deploy on EC2
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}
+          IMAGE_TAG: ${{ github.sha }}
         run: |
           ssh -o BatchMode=yes -o ConnectTimeout=30 "$EC2_USER@$EC2_HOST" "
-            docker pull vishalkjadhav45/node1:latest &&
+            docker pull vishalkjadhav45/node1:$IMAGE_TAG &&
             (docker stop node1 || true) &&
             (docker rm node1 || true) &&
-            docker run -d --name node1 --restart unless-stopped -p 3000:3000 vishalkjadhav45/node1:latest
+            docker run -d --name node1 --restart unless-stopped -p 3000:3000 vishalkjadhav45/node1:$IMAGE_TAG
           "
+
+      # Verify Application Health on EC2
+      - name: Verify EC2 Health
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          ssh -o BatchMode=yes -o ConnectTimeout=30 "$EC2_USER@$EC2_HOST" '
+            for i in $(seq 1 15); do
+              if curl -fsS http://localhost:3000/health; then
+                echo "Application health check passed"
+                exit 0
+              fi
+              sleep 2
+            done
+            docker logs node1
+            exit 1
+          '
