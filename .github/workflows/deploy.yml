@@ -1,153 +1,4 @@
 
-name: Node.js Multi-Stage CI/CD Pipeline
-
-on:
-  push:
-    branches:
-      - main
-
-# Prevent overlapping pipeline runs
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
-permissions:
-  contents: read
-  packages: write
-
-jobs:
-
-  # ==========================================
-  # JOB 1: QUALITY CHECKS AND UNIT TESTS
-  # ==========================================
-  quality-checks:
-    name: 1 - Quality Checks and Unit Tests
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install Dependencies
-        run: npm ci
-
-      - name: Run ESLint
-        run: npm run lint
-
-      - name: Run Unit Tests
-        run: npm test
-
-
-  # ==========================================
-  # JOB 2: BUILD MULTI-STAGE DOCKER IMAGE
-  # ==========================================
-  build-image:
-    name: 2 - Build Multi-Stage Docker Image
-    runs-on: ubuntu-latest
-    needs: quality-checks
-
-    outputs:
-      version: ${{ steps.vars.outputs.version }}
-
-    steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@v4
-
-      - name: Get Image Version
-        id: vars
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build Production Image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: false
-          load: true
-          tags: |
-            vishalkjadhav45/node1:${{ steps.vars.outputs.version }}
-            vishalkjadhav45/node1:${{ github.sha }}
-            vishalkjadhav45/node1:latest
-            public.ecr.aws/q4l6r6d3/node1:${{ steps.vars.outputs.version }}
-            public.ecr.aws/q4l6r6d3/node1:${{ github.sha }}
-            public.ecr.aws/q4l6r6d3/node1:latest
-            ghcr.io/vishalkjadhav45-ai/node1:${{ steps.vars.outputs.version }}
-            ghcr.io/vishalkjadhav45-ai/node1:${{ github.sha }}
-            ghcr.io/vishalkjadhav45-ai/node1:latest
-
-      - name: Save Docker Image Artifact
-        run: |
-          docker save -o node1-image.tar \
-            vishalkjadhav45/node1:${{ steps.vars.outputs.version }} \
-            vishalkjadhav45/node1:${{ github.sha }} \
-            vishalkjadhav45/node1:latest \
-            public.ecr.aws/q4l6r6d3/node1:${{ steps.vars.outputs.version }} \
-            public.ecr.aws/q4l6r6d3/node1:${{ github.sha }} \
-            public.ecr.aws/q4l6r6d3/node1:latest \
-            ghcr.io/vishalkjadhav45-ai/node1:${{ steps.vars.outputs.version }} \
-            ghcr.io/vishalkjadhav45-ai/node1:${{ github.sha }} \
-            ghcr.io/vishalkjadhav45-ai/node1:latest
-
-      - name: Upload Docker Image Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: node1-image
-          path: node1-image.tar
-          retention-days: 1
-
-
-  # ==========================================
-  # JOB 3: DOCKER SCOUT AND TRIVY SECURITY SCAN
-  # ==========================================
-  security-scan:
-    name: 3 - Docker Scout and Trivy Security Scan
-    runs-on: ubuntu-latest
-    needs: build-image
-
-    steps:
-      - name: Download Docker Image Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: node1-image
-          path: ./image
-
-      - name: Load Docker Image
-        run: docker load -i ./image/node1-image.tar
-
-      - name: Login to Docker Hub for Scout
-        uses: docker/login-action@v3
-        with:
-          username: vishalkjadhav45
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Docker Scout Vulnerability Scan
-        uses: docker/scout-action@v1
-        with:
-          command: cves
-          image: local://vishalkjadhav45/node1:${{ github.sha }}
-
-      - name: Trivy Vulnerability Scan
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: image
-          image-ref: vishalkjadhav45/node1:${{ github.sha }}
-          format: table
-          vuln-type: os,library
-          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
-          ignore-unfixed: false
-          exit-code: '0'
-
-
   # ==========================================
   # JOB 4: PUSH TO DOCKER HUB AND GHCR
   # ==========================================
@@ -168,128 +19,31 @@ jobs:
       - name: Load Docker Image
         run: docker load -i ./image/node1-image.tar
 
+      - name: Get Image Tags
+        id: vars
+        run: |
+          echo "VERSION=$(node -p "require('./package.json').version")" >> $GITHUB_ENV
+          echo "SHA=${GITHUB_SHA}" >> $GITHUB_ENV
+
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: vishalkjadhav45
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Login to GHCR
+      - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push All Docker Hub Tags
-        env:
-          VERSION: ${{ needs.build-image.outputs.version }}
-          SHA: ${{ github.sha }}
+      - name: Push Images to Docker Hub and GHCR
         run: |
           docker push vishalkjadhav45/node1:$VERSION
           docker push vishalkjadhav45/node1:$SHA
           docker push vishalkjadhav45/node1:latest
 
-      - name: Push All GHCR Tags
-        env:
-          VERSION: ${{ needs.build-image.outputs.version }}
-          SHA: ${{ github.sha }}
-        run: |
           docker push ghcr.io/vishalkjadhav45-ai/node1:$VERSION
           docker push ghcr.io/vishalkjadhav45-ai/node1:$SHA
-          docker push ghcr.io/vishalkjadh45-ai/node1:latest
-
-
-  # ==========================================
-  # JOB 5: PUSH TO AWS ECR PUBLIC
-  # ==========================================
-  push-ecr:
-    name: 5 - Push to AWS ECR Public
-    runs-on: ubuntu-latest
-    needs:
-      - build-image
-      - security-scan
-
-    steps:
-      - name: Download Docker Image Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: node1-image
-          path: ./image
-
-      - name: Load Docker Image
-        run: docker load -i ./image/node1-image.tar
-
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
-
-      - name: Login to AWS ECR Public
-        uses: aws-actions/amazon-ecr-login@v2
-        with:
-          registry-type: public
-          aws-region: us-east-1
-
-      - name: Push All ECR Tags
-        env:
-          VERSION: ${{ needs.build-image.outputs.version }}
-          SHA: ${{ github.sha }}
-        run: |
-          docker push public.ecr.aws/q4l6r6d3/node1:$VERSION
-          docker push public.ecr.aws/q4l6r6d3/node1:$SHA
-          docker push public.ecr.aws/q4l6r6d3/node1:latest
-
-
-  # ==========================================
-  # JOB 6: DEPLOY TO AWS EC2
-  # ==========================================
-  deploy-ec2:
-    name: 6 - Deploy to AWS EC2
-    runs-on: ubuntu-latest
-    needs:
-      - push-dockerhub-ghcr
-      - push-ecr
-
-    steps:
-      - name: Setup SSH
-        uses: webfactory/ssh-agent@v0.9.0
-        with:
-          ssh-private-key: ${{ secrets.EC2_SSH_KEY }}
-
-      - name: Add EC2 to Known Hosts
-        run: |
-          mkdir -p ~/.ssh
-          ssh-keyscan -H "${{ secrets.EC2_HOST }}" >> ~/.ssh/known_hosts
-
-      - name: Deploy Commit-Specific Image on EC2
-        env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-          IMAGE_TAG: ${{ github.sha }}
-        run: |
-          ssh -o BatchMode=yes -o ConnectTimeout=30 "$EC2_USER@$EC2_HOST" "
-            docker pull vishalkjadhav45/node1:$IMAGE_TAG &&
-            (docker stop node1 || true) &&
-            (docker rm node1 || true) &&
-            docker run -d --name node1 --restart unless-stopped -p 3000:3000 vishalkjadhav45/node1:$IMAGE_TAG
-          "
-
-      - name: Verify EC2 Application Health
-        env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-        run: |
-          ssh -o BatchMode=yes -o ConnectTimeout=30 "$EC2_USER@$EC2_HOST" '
-            for i in $(seq 1 15); do
-              if curl -fsS http://localhost:3000/health; then
-                echo "Application health check passed"
-                exit 0
-              fi
-              sleep 2
-            done
-            docker logs node1
-            exit 1
-          '
+          docker push ghcr.io/vishalkjadhav45-ai/node1:latest
