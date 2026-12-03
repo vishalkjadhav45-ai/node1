@@ -31,10 +31,16 @@ RUN apk upgrade --no-cache
 
 COPY package*.json ./
 
-RUN npm ci --omit=dev && npm cache clean --force
+# Install production dependencies and remove npm from runtime image
+RUN npm ci --omit=dev \
+    && npm cache clean --force \
+    && rm -rf /usr/local/lib/node_modules/npm \
+              /usr/local/bin/npm \
+              /usr/local/bin/npx
 
 COPY --from=testing /app/index.js ./index.js
 
 EXPOSE 3000
 
-CMD ["npm", "start"]
+# Run directly with Node.js
+CMD ["node", "index.js"]
