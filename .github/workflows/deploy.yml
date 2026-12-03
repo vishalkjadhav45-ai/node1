@@ -262,21 +262,29 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -e
+
+            echo "Pulling application image..."
             docker pull vishalkjadhav45/node1:${{ github.sha }}
 
+            echo "Removing previous container..."
             docker rm -f node1 || true
 
+            echo "Starting application container..."
             docker run -d \
               --name node1 \
               --restart unless-stopped \
               -p 3000:3000 \
-              vishalkjadh45/node1:${{ github.sha }}
+              vishalkjadhav45/node1:${{ github.sha }}
+
+            echo "Checking application health..."
 
             for i in $(seq 1 10); do
               if curl -fsS http://localhost:3000/health; then
                 echo "Application health check successful"
                 exit 0
               fi
+
               sleep 5
             done
 
