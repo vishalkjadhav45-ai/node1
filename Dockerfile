@@ -26,6 +26,9 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
+# Update Alpine OS packages
+RUN apk upgrade --no-cache
+
 COPY package*.json ./
 
 RUN npm ci --omit=dev && npm cache clean --force
