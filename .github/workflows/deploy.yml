@@ -131,9 +131,9 @@ jobs:
           image-ref: vishalkjadhav45/node1:${{ github.sha }}
           format: table
           vuln-type: os,library
-          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          severity: HIGH,CRITICAL
           ignore-unfixed: false
-          exit-code: '0'
+          exit-code: '1'
 
 
   # ==========================================
