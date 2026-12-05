@@ -13,6 +13,7 @@ concurrency:
 permissions:
   contents: read
   packages: write
+  id-token: write
 
 jobs:
 
@@ -95,7 +96,7 @@ jobs:
 
 
   # ==========================================
-  # JOB 3: DOCKER SCOUT AND TRIVY SECURITY SCAN
+  # JOB 3: SECURITY SCAN
   # ==========================================
   security-scan:
     name: 3 - Docker Scout and Trivy Security Scan
@@ -245,19 +246,33 @@ jobs:
 
 
   # ==========================================
-  # JOB 6: DEPLOY TO AWS EC2
+  # JOB 6: PRODUCTION APPROVAL GATE
   # ==========================================
-  deploy-ec2:
-    name: 6 - Deploy to AWS EC2
+  production-approval:
+    name: Production Deployment Approval
     runs-on: ubuntu-latest
 
     needs:
       - push-dockerhub-ghcr
       - push-ecr
 
-    # GitHub pauses here until production approval is granted.
     environment:
       name: production
+
+    steps:
+      - name: Production Approval Granted
+        run: echo "Production approval granted. Starting deployments."
+
+
+  # ==========================================
+  # JOB 7: DEPLOY TO AWS EC2
+  # ==========================================
+  deploy-ec2:
+    name: 7 - Deploy to AWS EC2
+    runs-on: ubuntu-latest
+
+    needs:
+      - production-approval
 
     steps:
       - name: Deploy Application with Automatic Rollback
@@ -385,3 +400,184 @@ jobs:
 
             docker logs node1 || true
             exit 1
+
+
+  # ==========================================
+  # JOB 8: DEPLOY TO AMAZON EKS
+  # ==========================================
+  deploy-eks:
+    name: 8 - Deploy to Amazon EKS
+    runs-on: ubuntu-latest
+
+    needs:
+      - production-approval
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.37.0
+
+      - name: Configure AWS Credentials using GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-southeast-2
+
+      - name: Update EKS kubeconfig
+        run: |
+          aws eks update-kubeconfig \
+            --name node1-eks \
+            --region ap-southeast-2
+
+      # Namespace-scoped verification only.
+      # The GitHub IAM role does not have cluster-wide access.
+      - name: Verify EKS Access
+        run: |
+          kubectl get pods -n node1
+          kubectl auth can-i create deployments -n node1
+          kubectl auth can-i create services -n node1
+
+      - name: Capture Previous Deployment Image
+        id: previous
+        run: |
+          PREVIOUS_IMAGE=$(kubectl get deployment node1 \
+            -n node1 \
+            -o jsonpath='{.spec.template.spec.containers[?(@.name=="node1")].image}' \
+            2>/dev/null || true)
+
+          echo "image=$PREVIOUS_IMAGE" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$PREVIOUS_IMAGE" ]; then
+            echo "Previous EKS image: $PREVIOUS_IMAGE"
+          else
+            echo "No previous EKS deployment found."
+          fi
+
+      - name: Apply Kubernetes Service
+        run: |
+          kubectl apply -f k8s/service.yaml
+
+      - name: Deploy New Application Version
+        id: deploy
+        continue-on-error: true
+        run: |
+          set -e
+
+          NEW_IMAGE="vishalkjadhav45/node1:${GITHUB_SHA}"
+
+          sed "s|vishalkjadhav45/node1:latest|${NEW_IMAGE}|g" \
+            k8s/deployment.yaml > /tmp/node1-deployment.yaml
+
+          echo "Deploying image: $NEW_IMAGE"
+
+          kubectl apply -f /tmp/node1-deployment.yaml
+
+          kubectl rollout status deployment/node1 \
+            -n node1 \
+            --timeout=240s
+
+      - name: Wait for Load Balancer and Verify Application
+        id: health
+        if: steps.deploy.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -e
+
+          echo "Waiting for EKS Load Balancer hostname..."
+
+          LB_HOST=""
+
+          for i in $(seq 1 60); do
+            LB_HOST=$(kubectl get service node1-service \
+              -n node1 \
+              -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' \
+              2>/dev/null || true)
+
+            if [ -n "$LB_HOST" ]; then
+              echo "Load Balancer hostname: $LB_HOST"
+              break
+            fi
+
+            echo "Load Balancer is not ready. Attempt $i/60"
+            sleep 10
+          done
+
+          if [ -z "$LB_HOST" ]; then
+            echo "ERROR: Load Balancer hostname was not assigned."
+            exit 1
+          fi
+
+          echo "Checking application health through Load Balancer..."
+
+          for i in $(seq 1 30); do
+            if curl --connect-timeout 5 --max-time 10 \
+              -fsS "http://${LB_HOST}/health"; then
+              echo ""
+              echo "EKS APPLICATION HEALTH CHECK PASSED"
+              echo "Application URL: http://${LB_HOST}"
+              echo "url=http://${LB_HOST}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            echo "Health check attempt $i/30 failed."
+            sleep 10
+          done
+
+          echo "ERROR: EKS application health check failed."
+          exit 1
+
+      - name: Rollback EKS Deployment
+        if: steps.deploy.outcome == 'failure' || steps.health.outcome == 'failure'
+        run: |
+          echo "=================================="
+          echo "EKS DEPLOYMENT FAILED"
+          echo "STARTING ROLLBACK"
+          echo "=================================="
+
+          PREVIOUS_IMAGE="${{ steps.previous.outputs.image }}"
+
+          if [ -n "$PREVIOUS_IMAGE" ]; then
+            echo "Restoring previous image: $PREVIOUS_IMAGE"
+
+            kubectl set image deployment/node1 \
+              node1="$PREVIOUS_IMAGE" \
+              -n node1
+
+            kubectl rollout status deployment/node1 \
+              -n node1 \
+              --timeout=240s
+
+            echo "=================================="
+            echo "EKS ROLLBACK SUCCESSFUL"
+            echo "=================================="
+          else
+            echo "No previous deployment exists."
+            echo "Removing failed first deployment."
+
+            kubectl delete deployment node1 \
+              -n node1 \
+              --ignore-not-found=true
+
+            echo "Failed initial deployment removed."
+          fi
+
+      - name: Final Deployment Status
+        if: always()
+        run: |
+          echo "=================================="
+          echo "EKS DEPLOYMENT STATUS"
+          echo "=================================="
+
+          kubectl get deployments -n node1 || true
+          kubectl get pods -n node1 -o wide || true
+          kubectl get services -n node1 || true
+
+      - name: Fail Workflow if EKS Deployment Failed
+        if: steps.deploy.outcome == 'failure' || steps.health.outcome == 'failure'
+        run: |
+          echo "EKS deployment failed. Check deployment and rollback logs."
+          exit 1
