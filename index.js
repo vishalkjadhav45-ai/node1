@@ -1,16 +1,16 @@
 
 const express = require('express')
+
 const app = express()
 const port = 3000
 
-app.get('/', (req, res) => {
-  res.send(`<!DOCTYPE html>
+const dashboard = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b1220">
-  <meta name="description" content="Node1 - Automated CI/CD and GitOps deployment using GitHub Actions, Docker, Argo CD and Kubernetes.">
+  <meta name="description" content="Node1 cloud-native application deployed using CI/CD and GitOps.">
   <title>Node1 | GitOps Deployment</title>
 
   <style>
@@ -21,7 +21,6 @@ app.get('/', (req, res) => {
     :root {
       --bg: #0b1220;
       --panel: #111c2e;
-      --panel-light: #16243a;
       --border: #26364d;
       --text: #e8eef8;
       --muted: #91a1b8;
@@ -48,8 +47,14 @@ app.get('/', (req, res) => {
     }
 
     @keyframes appear {
-      from { opacity: 0; transform: translateY(12px); }
-      to { opacity: 1; transform: translateY(0); }
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     .header {
@@ -103,8 +108,12 @@ app.get('/', (req, res) => {
     }
 
     @keyframes pulse {
-      0%, 100% { box-shadow: 0 0 0 0 #4ade8044; }
-      50% { box-shadow: 0 0 0 6px #4ade8000; }
+      0%, 100% {
+        box-shadow: 0 0 0 0 #4ade8044;
+      }
+      50% {
+        box-shadow: 0 0 0 6px #4ade8000;
+      }
     }
 
     .hero {
@@ -168,7 +177,6 @@ app.get('/', (req, res) => {
     }
 
     .step {
-      position: relative;
       display: flex;
       align-items: center;
       gap: 17px;
@@ -221,8 +229,8 @@ app.get('/', (req, res) => {
     }
 
     .connector {
-      height: 10px;
       width: 1px;
+      height: 10px;
       margin-left: 39px;
       background: #36506e;
     }
@@ -238,7 +246,7 @@ app.get('/', (req, res) => {
       padding: 19px;
       border: 1px solid var(--border);
       border-radius: 12px;
-      background: #111c2e;
+      background: var(--panel);
     }
 
     .stat-value {
@@ -248,7 +256,7 @@ app.get('/', (req, res) => {
       font-weight: 700;
     }
 
-    .stat-value.green {
+    .green {
       color: var(--green);
     }
 
@@ -438,14 +446,17 @@ app.get('/', (req, res) => {
       </section>
 
       <footer class="footer">
-        <span>Built with Node.js & Express</span>
+        <span>Built with Node.js &amp; Express</span>
         <span>Docker · GitHub Actions · Argo CD · Kubernetes</span>
       </footer>
     </section>
 
   </main>
 </body>
-</html>`)
+</html>`
+
+app.get('/', (req, res) => {
+  res.type('html').send(dashboard)
 })
 
 app.get('/health', (req, res) => {
@@ -457,7 +468,7 @@ app.get('/health', (req, res) => {
 
 if (require.main === module) {
   app.listen(port, '0.0.0.0', () => {
-    console.log(\`App running on port \${port}\`)
+    console.log('App running on port ' + port)
   })
 }
 
