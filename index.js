@@ -4,173 +4,448 @@ const app = express()
 const port = 3000
 
 app.get('/', (req, res) => {
-  res.send(`
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>DevOps Deployment</title>
-      <style>
-        * { box-sizing: border-box; }
+  res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="Node1 - Automated CI/CD and GitOps deployment using GitHub Actions, Docker, Argo CD and Kubernetes.">
+  <title>Node1 | GitOps Deployment</title>
 
-        body {
-          margin: 0;
-          min-height: 100vh;
-          display: grid;
-          place-items: center;
-          padding: 24px;
-          font-family: Arial, sans-serif;
-          color: #e8edf7;
-          background: #0b1120;
-        }
+  <style>
+    * {
+      box-sizing: border-box;
+    }
 
-        .card {
-          width: 100%;
-          max-width: 650px;
-          padding: 32px;
-          border: 1px solid #26334a;
-          border-radius: 18px;
-          background: #121c2e;
-          box-shadow: 0 20px 60px #0005;
-        }
+    :root {
+      --bg: #0b1220;
+      --panel: #111c2e;
+      --panel-light: #16243a;
+      --border: #26364d;
+      --text: #e8eef8;
+      --muted: #91a1b8;
+      --blue: #60a5fa;
+      --green: #4ade80;
+    }
 
-        .top {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          color: #9eacc3;
-          font-size: 12px;
-          letter-spacing: 2px;
-        }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 50px 20px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 50% 0%, #172b49 0%, transparent 55%),
+        var(--bg);
+    }
 
-        .live {
-          color: #4ade80;
-          background: #123626;
-          padding: 7px 12px;
-          border-radius: 20px;
-          letter-spacing: 0;
-        }
+    .container {
+      width: 100%;
+      max-width: 850px;
+      margin: 0 auto;
+      animation: appear 0.7s ease both;
+    }
 
-        h1 {
-          margin: 30px 0 10px;
-          font-size: clamp(27px, 6vw, 38px);
-        }
+    @keyframes appear {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
 
-        .subtitle {
-          color: #9eacc3;
-          line-height: 1.6;
-          margin-bottom: 32px;
-        }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 28px;
+    }
 
-        h2 {
-          font-size: 13px;
-          color: #9eacc3;
-          letter-spacing: 1.5px;
-          margin-bottom: 20px;
-        }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
 
-        .pipeline {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 10px;
-          text-align: center;
-        }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #36547b;
+      border-radius: 10px;
+      color: var(--blue);
+      background: #172a44;
+      font-size: 20px;
+    }
 
-        .step {
-          padding: 16px 5px;
-          border: 1px solid #293952;
-          border-radius: 12px;
-          background: #18263b;
-        }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid #24533c;
+      border-radius: 30px;
+      background: #112b20;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 600;
+    }
 
-        .emoji {
-          font-size: 27px;
-          margin-bottom: 10px;
-        }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s infinite;
+    }
 
-        .step p {
-          margin: 0;
-          font-size: 12px;
-          font-weight: bold;
-        }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 #4ade8044; }
+      50% { box-shadow: 0 0 0 6px #4ade8000; }
+    }
 
-        .details {
-          margin-top: 28px;
-          padding-top: 20px;
-          border-top: 1px solid #293952;
-          display: flex;
-          justify-content: space-between;
-          color: #9eacc3;
-          font-size: 13px;
-        }
+    .hero {
+      padding: 38px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: linear-gradient(145deg, #142238, #101a2b);
+      box-shadow: 0 24px 70px #0003;
+    }
 
-        .details strong { color: #e8edf7; }
+    .eyebrow {
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
 
-        footer {
-          text-align: center;
-          color: #71819a;
-          font-size: 11px;
-          margin-top: 30px;
-        }
+    h1 {
+      margin: 17px 0 12px;
+      font-size: clamp(30px, 6vw, 43px);
+      letter-spacing: -1.5px;
+      line-height: 1.15;
+    }
 
-        @media (max-width: 430px) {
-          .card { padding: 22px 16px; }
-          .pipeline { gap: 6px; }
-          .step { padding: 13px 2px; }
-          .step p { font-size: 10px; }
-          .emoji { font-size: 23px; }
-        }
-      </style>
-    </head>
-    <body>
-      <main class="card">
-        <div class="top">
-          <span>DEVOPS DEPLOYMENT</span>
-          <span class="live">🔴 LIVE</span>
+    .description {
+      max-width: 650px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.8;
+    }
+
+    .section {
+      margin-top: 36px;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 13px;
+      letter-spacing: 1.5px;
+      font-weight: 700;
+    }
+
+    .section-note {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .workflow {
+      display: grid;
+      gap: 10px;
+    }
+
+    .step {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 17px;
+      padding: 16px 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #131f32;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .step:hover {
+      border-color: #42648d;
+      background: #17263c;
+    }
+
+    .step-icon {
+      flex-shrink: 0;
+      width: 43px;
+      height: 43px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #304967;
+      border-radius: 10px;
+      background: #1a2b42;
+      font-size: 20px;
+    }
+
+    .step-content {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .step-title {
+      margin: 0 0 5px;
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    .step-description {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .step-number {
+      color: #647993;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .connector {
+      height: 10px;
+      width: 1px;
+      margin-left: 39px;
+      background: #36506e;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 30px;
+    }
+
+    .stat {
+      padding: 19px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #111c2e;
+    }
+
+    .stat-value {
+      margin-bottom: 7px;
+      color: var(--text);
+      font-size: 23px;
+      font-weight: 700;
+    }
+
+    .stat-value.green {
+      color: var(--green);
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 25px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: #73849b;
+      font-size: 11px;
+    }
+
+    @media (max-width: 550px) {
+      body {
+        padding: 25px 14px;
+      }
+
+      .hero {
+        padding: 25px 19px;
+      }
+
+      .step {
+        padding: 14px 12px;
+        gap: 12px;
+      }
+
+      .step-icon {
+        width: 38px;
+        height: 38px;
+      }
+
+      .stats {
+        gap: 8px;
+      }
+
+      .stat {
+        padding: 14px 10px;
+      }
+
+      .stat-value {
+        font-size: 19px;
+      }
+
+      .stat-label {
+        font-size: 10px;
+      }
+
+      .section-note {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon">⌘</div>
+        <span>NODE1</span>
+      </div>
+
+      <div class="status">
+        <span class="status-dot"></span>
+        SYSTEM OPERATIONAL
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">Cloud Native · DevOps · GitOps</div>
+
+      <h1>Automated Deployment Pipeline</h1>
+
+      <p class="description">
+        A Node.js application built and deployed through an automated CI/CD
+        and GitOps workflow using GitHub Actions, Docker, Argo CD and
+        Kubernetes. Every code update can reach the cluster without
+        manually applying Kubernetes manifests.
+      </p>
+
+      <section class="section">
+        <div class="section-heading">
+          <h2>DEPLOYMENT WORKFLOW</h2>
+          <span class="section-note">SOURCE CODE TO PRODUCTION</span>
         </div>
 
-        <h1>Deployment Successful 🚀</h1>
-        <p class="subtitle">
-          Code delivered. Image deployed. Application running.
-        </p>
+        <div class="workflow">
 
-        <h2>CI/CD PIPELINE</h2>
+          <div class="step">
+            <div class="step-icon">⌘</div>
+            <div class="step-content">
+              <p class="step-title">GitHub — Source Repository</p>
+              <p class="step-description">Application code, version control and code changes.</p>
+            </div>
+            <span class="step-number">01</span>
+          </div>
 
-        <section class="pipeline">
-          <div class="step">
-            <div class="emoji">🛠️</div>
-            <p>GitHub</p>
-          </div>
-          <div class="step">
-            <div class="emoji">⚙️</div>
-            <p>Actions</p>
-          </div>
-          <div class="step">
-            <div class="emoji">🐳</div>
-            <p>Docker Hub</p>
-          </div>
-          <div class="step">
-            <div class="emoji">☁️</div>
-            <p>AWS EC2</p>
-          </div>
-        </section>
+          <div class="connector"></div>
 
-        <div class="details">
-          <span>Application</span>
-          <strong>Node.js + Express</strong>
+          <div class="step">
+            <div class="step-icon">⚙</div>
+            <div class="step-content">
+              <p class="step-title">GitHub Actions — CI Pipeline</p>
+              <p class="step-description">Dependency installation, linting, tests and Docker image build.</p>
+            </div>
+            <span class="step-number">02</span>
+          </div>
+
+          <div class="connector"></div>
+
+          <div class="step">
+            <div class="step-icon">🐳</div>
+            <div class="step-content">
+              <p class="step-title">Container Registries</p>
+              <p class="step-description">Versioned Docker images pushed to Docker Hub and Amazon ECR Public.</p>
+            </div>
+            <span class="step-number">03</span>
+          </div>
+
+          <div class="connector"></div>
+
+          <div class="step">
+            <div class="step-icon">📦</div>
+            <div class="step-content">
+              <p class="step-title">GitOps Repository</p>
+              <p class="step-description">GitHub Actions automatically updates the Kubernetes image tag.</p>
+            </div>
+            <span class="step-number">04</span>
+          </div>
+
+          <div class="connector"></div>
+
+          <div class="step">
+            <div class="step-icon">🔄</div>
+            <div class="step-content">
+              <p class="step-title">Argo CD — Continuous Delivery</p>
+              <p class="step-description">Monitors Git and automatically synchronizes the desired cluster state.</p>
+            </div>
+            <span class="step-number">05</span>
+          </div>
+
+          <div class="connector"></div>
+
+          <div class="step">
+            <div class="step-icon">☸</div>
+            <div class="step-content">
+              <p class="step-title">Kubernetes — kOps Cluster</p>
+              <p class="step-description">Runs the application using Kubernetes Deployments, Pods and Services.</p>
+            </div>
+            <span class="step-number">06</span>
+          </div>
+
+        </div>
+      </section>
+
+      <section class="stats">
+        <div class="stat">
+          <div class="stat-value green">2 / 2</div>
+          <div class="stat-label">Running Replicas</div>
         </div>
 
-        <div class="details" style="margin-top:12px; padding-top:0; border:0">
-          <span>Container Port</span>
-          <strong>3000</strong>
+        <div class="stat">
+          <div class="stat-value green">200</div>
+          <div class="stat-label">Health Endpoint</div>
         </div>
 
-        <footer>Built with Node.js · Deployed with GitHub Actions</footer>
-      </main>
-    </body>
-    </html>
-  `)
+        <div class="stat">
+          <div class="stat-value">Active</div>
+          <div class="stat-label">Application Status</div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>Built with Node.js & Express</span>
+        <span>Docker · GitHub Actions · Argo CD · Kubernetes</span>
+      </footer>
+    </section>
+
+  </main>
+</body>
+</html>`)
 })
 
 app.get('/health', (req, res) => {
@@ -182,7 +457,7 @@ app.get('/health', (req, res) => {
 
 if (require.main === module) {
   app.listen(port, '0.0.0.0', () => {
-    console.log(`App running on port ${port}`)
+    console.log(\`App running on port \${port}\`)
   })
 }
 
