@@ -1,5 +1,5 @@
 
-name: Build and Deploy Node.js App
+name: Node1 CI-CD with Argo CD GitOps
 
 on:
   push:
@@ -7,13 +7,11 @@ on:
       - main
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: node1-gitops-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: read
-  packages: write
-  id-token: write
 
 jobs:
 
@@ -21,11 +19,11 @@ jobs:
   # JOB 1: QUALITY CHECKS
   # ==========================================
   quality-checks:
-    name: 1 - Code Quality and Unit Tests
+    name: 1 - Code Quality and Tests
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout Application Repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -37,7 +35,7 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: ESLint
+      - name: Run ESLint
         run: npm run lint
 
       - name: Run Unit Tests
@@ -45,10 +43,10 @@ jobs:
 
 
   # ==========================================
-  # JOB 2: BUILD DOCKER IMAGE
+  # JOB 2: BUILD AND PUSH DOCKER IMAGES
   # ==========================================
-  build-image:
-    name: 2 - Build Docker Image
+  build-and-push:
+    name: 2 - Build and Push Docker Images
     runs-on: ubuntu-latest
     needs: quality-checks
 
@@ -56,15 +54,10 @@ jobs:
       version: ${{ steps.vars.outputs.version }}
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout Application Repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - name: Get Image Version
+      - name: Get Application Version
         id: vars
         run: |
           VERSION=$(node -p "require('./package.json').version")
@@ -73,152 +66,11 @@ jobs:
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build Production Docker Image
-        run: |
-          docker buildx build \
-            --target production \
-            --load \
-            --tag vishalkjadhav45/node1:${{ github.sha }} \
-            .
-
-      - name: Save Docker Image
-        run: |
-          docker save \
-            -o node1-image.tar \
-            vishalkjadhav45/node1:${{ github.sha }}
-
-      - name: Upload Docker Image Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: node1-image
-          path: node1-image.tar
-          retention-days: 1
-
-
-  # ==========================================
-  # JOB 3: SECURITY SCAN
-  # ==========================================
-  security-scan:
-    name: 3 - Docker Scout and Trivy Security Scan
-    runs-on: ubuntu-latest
-    needs: build-image
-
-    steps:
-      - name: Download Docker Image Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: node1-image
-          path: ./image
-
-      - name: Load Docker Image
-        run: docker load -i ./image/node1-image.tar
-
-      - name: Login to Docker Hub for Scout
-        uses: docker/login-action@v3
-        with:
-          username: vishalkjadhav45
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Docker Scout Vulnerability Scan
-        uses: docker/scout-action@v1
-        with:
-          command: cves
-          image: local://vishalkjadhav45/node1:${{ github.sha }}
-
-      - name: Trivy Vulnerability Scan
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: image
-          image-ref: vishalkjadhav45/node1:${{ github.sha }}
-          format: table
-          vuln-type: os,library
-          severity: HIGH,CRITICAL
-          ignore-unfixed: false
-          exit-code: '1'
-
-
-  # ==========================================
-  # JOB 4: PUSH TO DOCKER HUB AND GHCR
-  # ==========================================
-  push-dockerhub-ghcr:
-    name: 4 - Push to Docker Hub and GHCR
-    runs-on: ubuntu-latest
-    needs:
-      - build-image
-      - security-scan
-
-    env:
-      VERSION: ${{ needs.build-image.outputs.version }}
-      SHA: ${{ github.sha }}
-
-    steps:
-      - name: Download Docker Image Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: node1-image
-          path: ./image
-
-      - name: Load Docker Image
-        run: docker load -i ./image/node1-image.tar
-
-      - name: Tag Docker Hub Images
-        run: |
-          docker tag vishalkjadhav45/node1:$SHA vishalkjadhav45/node1:$VERSION
-          docker tag vishalkjadhav45/node1:$SHA vishalkjadhav45/node1:latest
-
-      - name: Tag GHCR Images
-        run: |
-          docker tag vishalkjadhav45/node1:$SHA ghcr.io/vishalkjadhav45-ai/node1:$VERSION
-          docker tag vishalkjadhav45/node1:$SHA ghcr.io/vishalkjadhav45-ai/node1:$SHA
-          docker tag vishalkjadhav45/node1:$SHA ghcr.io/vishalkjadhav45-ai/node1:latest
-
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: vishalkjadhav45
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Push Images to Docker Hub and GHCR
-        run: |
-          docker push vishalkjadhav45/node1:$VERSION
-          docker push vishalkjadhav45/node1:$SHA
-          docker push vishalkjadhav45/node1:latest
-
-          docker push ghcr.io/vishalkjadhav45-ai/node1:$VERSION
-          docker push ghcr.io/vishalkjadhav45-ai/node1:$SHA
-          docker push ghcr.io/vishalkjadhav45-ai/node1:latest
-
-
-  # ==========================================
-  # JOB 5: PUSH TO AWS ECR PUBLIC
-  # ==========================================
-  push-ecr:
-    name: 5 - Push to AWS ECR Public
-    runs-on: ubuntu-latest
-    needs:
-      - build-image
-      - security-scan
-
-    env:
-      VERSION: ${{ needs.build-image.outputs.version }}
-      SHA: ${{ github.sha }}
-
-    steps:
-      - name: Download Docker Image Artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: node1-image
-          path: ./image
-
-      - name: Load Docker Image
-        run: docker load -i ./image/node1-image.tar
 
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -232,352 +84,84 @@ jobs:
         with:
           registry-type: public
 
-      - name: Tag ECR Images
-        run: |
-          docker tag vishalkjadhav45/node1:$SHA public.ecr.aws/q4l6r6d3/node1:$VERSION
-          docker tag vishalkjadhav45/node1:$SHA public.ecr.aws/q4l6r6d3/node1:$SHA
-          docker tag vishalkjadhav45/node1:$SHA public.ecr.aws/q4l6r6d3/node1:latest
-
-      - name: Push Images to ECR
-        run: |
-          docker push public.ecr.aws/q4l6r6d3/node1:$VERSION
-          docker push public.ecr.aws/q4l6r6d3/node1:$SHA
-          docker push public.ecr.aws/q4l6r6d3/node1:latest
-
-
-  # ==========================================
-  # JOB 6: PRODUCTION APPROVAL GATE
-  # ==========================================
-  production-approval:
-    name: Production Deployment Approval
-    runs-on: ubuntu-latest
-
-    needs:
-      - push-dockerhub-ghcr
-      - push-ecr
-
-    environment:
-      name: production
-
-    steps:
-      - name: Production Approval Granted
-        run: echo "Production approval granted. Starting deployments."
-
-
-  # ==========================================
-  # JOB 7: DEPLOY TO AWS EC2
-  # ==========================================
-  deploy-ec2:
-    name: 7 - Deploy to AWS EC2
-    runs-on: ubuntu-latest
-
-    needs:
-      - production-approval
-
-    steps:
-      - name: Deploy Application with Automatic Rollback
-        uses: appleboy/ssh-action@v1.2.0
+      - name: Build and Push Images
+        uses: docker/build-push-action@v6
         with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            set -e
-
-            NEW_IMAGE="vishalkjadhav45/node1:${{ github.sha }}"
-
-            echo "=================================="
-            echo "DEPLOYMENT STARTED"
-            echo "=================================="
-
-            echo "Pulling new application image..."
-            docker pull "$NEW_IMAGE"
-
-            echo "Identifying currently deployed image..."
-
-            PREVIOUS_IMAGE=$(docker inspect \
-              --format='{{.Config.Image}}' node1 2>/dev/null || true)
-
-            if [ -n "$PREVIOUS_IMAGE" ]; then
-              echo "Previous image: $PREVIOUS_IMAGE"
-            else
-              echo "No previous deployment found."
-            fi
-
-            echo "Stopping previous container..."
-            docker rm -f node1 || true
-
-            echo "Starting new application version..."
-
-            if docker run -d \
-              --name node1 \
-              --restart unless-stopped \
-              -p 3000:3000 \
-              "$NEW_IMAGE"; then
-              echo "New container started."
-            else
-              echo "New container failed to start."
-            fi
-
-            echo "Checking new application health..."
-
-            DEPLOY_HEALTHY=0
-
-            for i in $(seq 1 10); do
-              if curl -fsS http://localhost:3000/health; then
-                DEPLOY_HEALTHY=1
-                break
-              fi
-
-              echo "Health check attempt $i failed."
-              sleep 5
-            done
-
-            if [ "$DEPLOY_HEALTHY" -eq 1 ]; then
-              echo ""
-              echo "=================================="
-              echo "NEW DEPLOYMENT SUCCESSFUL"
-              echo "=================================="
-              exit 0
-            fi
-
-            echo "=================================="
-            echo "NEW DEPLOYMENT FAILED"
-            echo "STARTING ROLLBACK"
-            echo "=================================="
-
-            docker logs node1 || true
-            docker rm -f node1 || true
-
-            if [ -z "$PREVIOUS_IMAGE" ]; then
-              echo "No previous image available."
-              echo "Automatic rollback is not possible."
-              exit 1
-            fi
-
-            echo "Restoring previous image: $PREVIOUS_IMAGE"
-
-            docker image inspect "$PREVIOUS_IMAGE" >/dev/null 2>&1 || {
-              echo "Previous image missing locally. Attempting to pull it..."
-              docker pull "$PREVIOUS_IMAGE"
-            }
-
-            if ! docker run -d \
-              --name node1 \
-              --restart unless-stopped \
-              -p 3000:3000 \
-              "$PREVIOUS_IMAGE"; then
-              echo "CRITICAL: Previous container could not start."
-              exit 1
-            fi
-
-            echo "Checking rollback application health..."
-
-            ROLLBACK_HEALTHY=0
-
-            for i in $(seq 1 10); do
-              if curl -fsS http://localhost:3000/health; then
-                ROLLBACK_HEALTHY=1
-                break
-              fi
-
-              echo "Rollback health check attempt $i failed."
-              sleep 5
-            done
-
-            if [ "$ROLLBACK_HEALTHY" -eq 1 ]; then
-              echo ""
-              echo "=================================="
-              echo "ROLLBACK SUCCESSFUL"
-              echo "PREVIOUS VERSION RESTORED"
-              echo "=================================="
-              exit 1
-            fi
-
-            echo "=================================="
-            echo "CRITICAL: ROLLBACK FAILED"
-            echo "=================================="
-
-            docker logs node1 || true
-            exit 1
+          context: .
+          file: ./Dockerfile
+          target: production
+          push: true
+          tags: |
+            vishalkjadhav45/node1:${{ steps.vars.outputs.version }}
+            vishalkjadhav45/node1:${{ github.sha }}
+            vishalkjadhav45/node1:latest
+            public.ecr.aws/q4l6r6d3/node1:${{ steps.vars.outputs.version }}
+            public.ecr.aws/q4l6r6d3/node1:${{ github.sha }}
+            public.ecr.aws/q4l6r6d3/node1:latest
 
 
   # ==========================================
-  # JOB 8: DEPLOY TO AMAZON EKS
+  # JOB 3: UPDATE KUBERNETES CONFIG REPOSITORY
   # ==========================================
-  deploy-eks:
-    name: 8 - Deploy to Amazon EKS
+  update-k8s-manifest:
+    name: 3 - Update GitOps Repository
     runs-on: ubuntu-latest
-
-    needs:
-      - production-approval
+    needs: build-and-push
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout Kubernetes Config Repository
         uses: actions/checkout@v4
-
-      - name: Setup kubectl
-        uses: azure/setup-kubectl@v4
         with:
-          version: v1.37.0
+          repository: vishalkjadhav45-ai/node1-k8s-config
+          ref: main
+          token: ${{ secrets.K8S_REPO_TOKEN }}
+          path: config-repo
 
-      - name: Configure AWS Credentials using GitHub OIDC
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ap-southeast-2
-
-      - name: Update EKS kubeconfig
-        run: |
-          aws eks update-kubeconfig \
-            --name node1-eks \
-            --region ap-southeast-2
-
-      # Namespace-scoped verification only.
-      # The GitHub IAM role does not have cluster-wide access.
-      - name: Verify EKS Access
-        run: |
-          kubectl get pods -n node1
-          kubectl auth can-i create deployments -n node1
-          kubectl auth can-i create services -n node1
-
-      - name: Capture Previous Deployment Image
-        id: previous
-        run: |
-          PREVIOUS_IMAGE=$(kubectl get deployment node1 \
-            -n node1 \
-            -o jsonpath='{.spec.template.spec.containers[?(@.name=="node1")].image}' \
-            2>/dev/null || true)
-
-          echo "image=$PREVIOUS_IMAGE" >> "$GITHUB_OUTPUT"
-
-          if [ -n "$PREVIOUS_IMAGE" ]; then
-            echo "Previous EKS image: $PREVIOUS_IMAGE"
-          else
-            echo "No previous EKS deployment found."
-          fi
-
-      - name: Apply Kubernetes Service
-        run: |
-          kubectl apply -f k8s/service.yaml
-
-      - name: Deploy New Application Version
-        id: deploy
-        continue-on-error: true
+      - name: Update Kubernetes Image Tag
+        working-directory: config-repo
+        env:
+          IMAGE_TAG: ${{ github.sha }}
         run: |
           set -e
 
-          NEW_IMAGE="vishalkjadhav45/node1:${GITHUB_SHA}"
+          MANIFEST="k8s/deployment.yaml"
 
-          sed "s|vishalkjadhav45/node1:latest|${NEW_IMAGE}|g" \
-            k8s/deployment.yaml > /tmp/node1-deployment.yaml
-
-          echo "Deploying image: $NEW_IMAGE"
-
-          kubectl apply -f /tmp/node1-deployment.yaml
-
-          kubectl rollout status deployment/node1 \
-            -n node1 \
-            --timeout=240s
-
-      - name: Wait for Load Balancer and Verify Application
-        id: health
-        if: steps.deploy.outcome == 'success'
-        continue-on-error: true
-        run: |
-          set -e
-
-          echo "Waiting for EKS Load Balancer hostname..."
-
-          LB_HOST=""
-
-          for i in $(seq 1 60); do
-            LB_HOST=$(kubectl get service node1-service \
-              -n node1 \
-              -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' \
-              2>/dev/null || true)
-
-            if [ -n "$LB_HOST" ]; then
-              echo "Load Balancer hostname: $LB_HOST"
-              break
-            fi
-
-            echo "Load Balancer is not ready. Attempt $i/60"
-            sleep 10
-          done
-
-          if [ -z "$LB_HOST" ]; then
-            echo "ERROR: Load Balancer hostname was not assigned."
+          if [ ! -f "$MANIFEST" ]; then
+            echo "ERROR: Kubernetes deployment manifest not found."
             exit 1
           fi
 
-          echo "Checking application health through Load Balancer..."
+          sed -i -E \
+            "s|(image:[[:space:]]*vishalkjadhav45/node1:)[^[:space:]]+|\1${IMAGE_TAG}|" \
+            "$MANIFEST"
 
-          for i in $(seq 1 30); do
-            if curl --connect-timeout 5 --max-time 10 \
-              -fsS "http://${LB_HOST}/health"; then
-              echo ""
-              echo "EKS APPLICATION HEALTH CHECK PASSED"
-              echo "Application URL: http://${LB_HOST}"
-              echo "url=http://${LB_HOST}" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
+          echo "Updated image:"
+          grep 'image:' "$MANIFEST"
 
-            echo "Health check attempt $i/30 failed."
-            sleep 10
-          done
-
-          echo "ERROR: EKS application health check failed."
-          exit 1
-
-      - name: Rollback EKS Deployment
-        if: steps.deploy.outcome == 'failure' || steps.health.outcome == 'failure'
-        run: |
-          echo "=================================="
-          echo "EKS DEPLOYMENT FAILED"
-          echo "STARTING ROLLBACK"
-          echo "=================================="
-
-          PREVIOUS_IMAGE="${{ steps.previous.outputs.image }}"
-
-          if [ -n "$PREVIOUS_IMAGE" ]; then
-            echo "Restoring previous image: $PREVIOUS_IMAGE"
-
-            kubectl set image deployment/node1 \
-              node1="$PREVIOUS_IMAGE" \
-              -n node1
-
-            kubectl rollout status deployment/node1 \
-              -n node1 \
-              --timeout=240s
-
-            echo "=================================="
-            echo "EKS ROLLBACK SUCCESSFUL"
-            echo "=================================="
-          else
-            echo "No previous deployment exists."
-            echo "Removing failed first deployment."
-
-            kubectl delete deployment node1 \
-              -n node1 \
-              --ignore-not-found=true
-
-            echo "Failed initial deployment removed."
+          if ! grep -q "vishalkjadhav45/node1:${IMAGE_TAG}" "$MANIFEST"; then
+            echo "ERROR: Image tag update failed."
+            exit 1
           fi
 
-      - name: Final Deployment Status
-        if: always()
+      - name: Commit and Push Manifest Changes
+        working-directory: config-repo
+        env:
+          IMAGE_TAG: ${{ github.sha }}
         run: |
-          echo "=================================="
-          echo "EKS DEPLOYMENT STATUS"
-          echo "=================================="
+          set -e
 
-          kubectl get deployments -n node1 || true
-          kubectl get pods -n node1 -o wide || true
-          kubectl get services -n node1 || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Fail Workflow if EKS Deployment Failed
-        if: steps.deploy.outcome == 'failure' || steps.health.outcome == 'failure'
-        run: |
-          echo "EKS deployment failed. Check deployment and rollback logs."
-          exit 1
+          if git diff --quiet; then
+            echo "No manifest changes to commit."
+            exit 0
+          fi
+
+          git add k8s/deployment.yaml
+
+          git commit -m "Update Node1 image to ${IMAGE_TAG}"
+
+          git push origin main
+
+          echo "GitOps repository updated successfully."
