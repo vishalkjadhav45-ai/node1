@@ -11,7 +11,7 @@ const dashboard = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b1220">
   <meta name="description" content="Node1 - Automated CI/CD and GitOps deployment using GitHub Actions, Docker, Argo CD and Kubernetes.">
-  <title>Node1 | GitOps Deployment</title>
+  <title>Node1 | CI/CD Pipeline</title>
 
   <style>
     * {
@@ -352,7 +352,7 @@ const dashboard = `<!DOCTYPE html>
 
       <div class="eyebrow">Cloud Native · DevOps · GitOps</div>
 
-      <h1>Deployment Successful</h1>
+      <h1>Deployment Successful 🚀</h1>
 
       <p class="description">
         A Node.js application deployed through an automated CI/CD and
@@ -364,7 +364,7 @@ const dashboard = `<!DOCTYPE html>
       <section class="section">
 
         <div class="section-heading">
-          <h2>DEPLOYMENT WORKFLOW</h2>
+          <h2>CI/CD PIPELINE</h2>
           <span class="section-note">SOURCE CODE TO KUBERNETES</span>
         </div>
 
@@ -374,7 +374,9 @@ const dashboard = `<!DOCTYPE html>
             <div class="step-icon">⌘</div>
             <div class="step-content">
               <p class="step-title">GitHub — Source Repository</p>
-              <p class="step-description">Application source code, version control and code changes.</p>
+              <p class="step-description">
+                Application source code, version control and code changes.
+              </p>
             </div>
             <span class="step-number">01</span>
           </div>
@@ -385,7 +387,9 @@ const dashboard = `<!DOCTYPE html>
             <div class="step-icon">⚙</div>
             <div class="step-content">
               <p class="step-title">GitHub Actions — CI Pipeline</p>
-              <p class="step-description">Dependency installation, ESLint, unit tests and Docker image build.</p>
+              <p class="step-description">
+                Dependency installation, ESLint, unit tests and Docker image build.
+              </p>
             </div>
             <span class="step-number">02</span>
           </div>
@@ -396,7 +400,9 @@ const dashboard = `<!DOCTYPE html>
             <div class="step-icon">🐳</div>
             <div class="step-content">
               <p class="step-title">Docker Hub &amp; Amazon ECR</p>
-              <p class="step-description">Versioned container images published to both registries.</p>
+              <p class="step-description">
+                Versioned container images published to both registries.
+              </p>
             </div>
             <span class="step-number">03</span>
           </div>
@@ -407,7 +413,9 @@ const dashboard = `<!DOCTYPE html>
             <div class="step-icon">📦</div>
             <div class="step-content">
               <p class="step-title">GitOps Configuration Repository</p>
-              <p class="step-description">GitHub Actions updates the Kubernetes deployment image tag.</p>
+              <p class="step-description">
+                GitHub Actions updates the Kubernetes deployment image tag.
+              </p>
             </div>
             <span class="step-number">04</span>
           </div>
@@ -418,7 +426,9 @@ const dashboard = `<!DOCTYPE html>
             <div class="step-icon">🔄</div>
             <div class="step-content">
               <p class="step-title">Argo CD — Continuous Delivery</p>
-              <p class="step-description">Monitors the GitOps repository and automatically synchronizes changes.</p>
+              <p class="step-description">
+                Monitors the GitOps repository and automatically synchronizes changes.
+              </p>
             </div>
             <span class="step-number">05</span>
           </div>
@@ -429,7 +439,9 @@ const dashboard = `<!DOCTYPE html>
             <div class="step-icon">☸</div>
             <div class="step-content">
               <p class="step-title">Kubernetes — kOps Cluster</p>
-              <p class="step-description">Runs the application using Deployments, Pods and NodePort Services.</p>
+              <p class="step-description">
+                Runs the application using Deployments, Pods and NodePort Services.
+              </p>
             </div>
             <span class="step-number">06</span>
           </div>
