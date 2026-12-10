@@ -10,7 +10,7 @@ const dashboard = `<!DOCTYPE html>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b1220">
-  <meta name="description" content="Node1 cloud-native application deployed using CI/CD and GitOps.">
+  <meta name="description" content="Node1 - Automated CI/CD and GitOps deployment using GitHub Actions, Docker, Argo CD and Kubernetes.">
   <title>Node1 | GitOps Deployment</title>
 
   <style>
@@ -31,8 +31,8 @@ const dashboard = `<!DOCTYPE html>
     body {
       margin: 0;
       min-height: 100vh;
-      padding: 50px 20px;
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 45px 20px;
+      font-family: Arial, Helvetica, sans-serif;
       color: var(--text);
       background:
         radial-gradient(ellipse at 50% 0%, #172b49 0%, transparent 55%),
@@ -62,7 +62,7 @@ const dashboard = `<!DOCTYPE html>
       justify-content: space-between;
       align-items: center;
       gap: 15px;
-      margin-bottom: 28px;
+      margin-bottom: 25px;
     }
 
     .brand {
@@ -75,15 +75,15 @@ const dashboard = `<!DOCTYPE html>
     }
 
     .brand-icon {
-      width: 38px;
-      height: 38px;
+      width: 40px;
+      height: 40px;
       display: grid;
       place-items: center;
       border: 1px solid #36547b;
       border-radius: 10px;
       color: var(--blue);
       background: #172a44;
-      font-size: 20px;
+      font-size: 22px;
     }
 
     .status {
@@ -95,8 +95,8 @@ const dashboard = `<!DOCTYPE html>
       border-radius: 30px;
       background: #112b20;
       color: var(--green);
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 11px;
+      font-weight: 700;
     }
 
     .status-dot {
@@ -117,7 +117,7 @@ const dashboard = `<!DOCTYPE html>
     }
 
     .hero {
-      padding: 38px;
+      padding: 36px;
       border: 1px solid var(--border);
       border-radius: 18px;
       background: linear-gradient(145deg, #142238, #101a2b);
@@ -133,17 +133,17 @@ const dashboard = `<!DOCTYPE html>
     }
 
     h1 {
-      margin: 17px 0 12px;
-      font-size: clamp(30px, 6vw, 43px);
-      letter-spacing: -1.5px;
-      line-height: 1.15;
+      margin: 18px 0 12px;
+      font-size: clamp(29px, 6vw, 42px);
+      letter-spacing: -1px;
+      line-height: 1.2;
     }
 
     .description {
-      max-width: 650px;
+      max-width: 680px;
       margin: 0;
       color: var(--muted);
-      font-size: 15px;
+      font-size: 14px;
       line-height: 1.8;
     }
 
@@ -153,36 +153,35 @@ const dashboard = `<!DOCTYPE html>
 
     .section-heading {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     h2 {
       margin: 0;
       font-size: 13px;
       letter-spacing: 1.5px;
-      font-weight: 700;
     }
 
     .section-note {
       color: var(--muted);
-      font-size: 11px;
+      font-size: 10px;
     }
 
     .workflow {
       display: grid;
-      gap: 10px;
+      gap: 9px;
     }
 
     .step {
       display: flex;
       align-items: center;
-      gap: 17px;
-      padding: 16px 18px;
+      gap: 16px;
+      padding: 15px 17px;
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 11px;
       background: #131f32;
       transition: border-color 0.2s ease, background 0.2s ease;
     }
@@ -194,8 +193,8 @@ const dashboard = `<!DOCTYPE html>
 
     .step-icon {
       flex-shrink: 0;
-      width: 43px;
-      height: 43px;
+      width: 42px;
+      height: 42px;
       display: grid;
       place-items: center;
       border: 1px solid #304967;
@@ -212,7 +211,7 @@ const dashboard = `<!DOCTYPE html>
     .step-title {
       margin: 0 0 5px;
       font-size: 14px;
-      font-weight: 650;
+      font-weight: 700;
     }
 
     .step-description {
@@ -225,13 +224,13 @@ const dashboard = `<!DOCTYPE html>
     .step-number {
       color: #647993;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .connector {
       width: 1px;
-      height: 10px;
-      margin-left: 39px;
+      height: 9px;
+      margin-left: 38px;
       background: #36506e;
     }
 
@@ -243,9 +242,9 @@ const dashboard = `<!DOCTYPE html>
     }
 
     .stat {
-      padding: 19px;
+      padding: 18px;
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 11px;
       background: var(--panel);
     }
 
@@ -283,17 +282,25 @@ const dashboard = `<!DOCTYPE html>
       }
 
       .hero {
-        padding: 25px 19px;
+        padding: 24px 17px;
       }
 
       .step {
-        padding: 14px 12px;
-        gap: 12px;
+        padding: 13px 11px;
+        gap: 11px;
       }
 
       .step-icon {
-        width: 38px;
-        height: 38px;
+        width: 37px;
+        height: 37px;
+      }
+
+      .step-title {
+        font-size: 13px;
+      }
+
+      .step-description {
+        font-size: 11px;
       }
 
       .stats {
@@ -301,7 +308,7 @@ const dashboard = `<!DOCTYPE html>
       }
 
       .stat {
-        padding: 14px 10px;
+        padding: 13px 9px;
       }
 
       .stat-value {
@@ -342,21 +349,23 @@ const dashboard = `<!DOCTYPE html>
     </header>
 
     <section class="hero">
+
       <div class="eyebrow">Cloud Native · DevOps · GitOps</div>
 
-      <h1>Automated Deployment Pipeline</h1>
+      <h1>Deployment Successful</h1>
 
       <p class="description">
-        A Node.js application built and deployed through an automated CI/CD
-        and GitOps workflow using GitHub Actions, Docker, Argo CD and
-        Kubernetes. Every code update can reach the cluster without
-        manually applying Kubernetes manifests.
+        A Node.js application deployed through an automated CI/CD and
+        GitOps workflow. GitHub Actions builds and publishes container
+        images, while Argo CD continuously synchronizes Kubernetes
+        deployments from our GitOps repository.
       </p>
 
       <section class="section">
+
         <div class="section-heading">
           <h2>DEPLOYMENT WORKFLOW</h2>
-          <span class="section-note">SOURCE CODE TO PRODUCTION</span>
+          <span class="section-note">SOURCE CODE TO KUBERNETES</span>
         </div>
 
         <div class="workflow">
@@ -365,7 +374,7 @@ const dashboard = `<!DOCTYPE html>
             <div class="step-icon">⌘</div>
             <div class="step-content">
               <p class="step-title">GitHub — Source Repository</p>
-              <p class="step-description">Application code, version control and code changes.</p>
+              <p class="step-description">Application source code, version control and code changes.</p>
             </div>
             <span class="step-number">01</span>
           </div>
@@ -376,7 +385,7 @@ const dashboard = `<!DOCTYPE html>
             <div class="step-icon">⚙</div>
             <div class="step-content">
               <p class="step-title">GitHub Actions — CI Pipeline</p>
-              <p class="step-description">Dependency installation, linting, tests and Docker image build.</p>
+              <p class="step-description">Dependency installation, ESLint, unit tests and Docker image build.</p>
             </div>
             <span class="step-number">02</span>
           </div>
@@ -386,8 +395,8 @@ const dashboard = `<!DOCTYPE html>
           <div class="step">
             <div class="step-icon">🐳</div>
             <div class="step-content">
-              <p class="step-title">Container Registries</p>
-              <p class="step-description">Versioned Docker images pushed to Docker Hub and Amazon ECR Public.</p>
+              <p class="step-title">Docker Hub &amp; Amazon ECR</p>
+              <p class="step-description">Versioned container images published to both registries.</p>
             </div>
             <span class="step-number">03</span>
           </div>
@@ -397,8 +406,8 @@ const dashboard = `<!DOCTYPE html>
           <div class="step">
             <div class="step-icon">📦</div>
             <div class="step-content">
-              <p class="step-title">GitOps Repository</p>
-              <p class="step-description">GitHub Actions automatically updates the Kubernetes image tag.</p>
+              <p class="step-title">GitOps Configuration Repository</p>
+              <p class="step-description">GitHub Actions updates the Kubernetes deployment image tag.</p>
             </div>
             <span class="step-number">04</span>
           </div>
@@ -409,7 +418,7 @@ const dashboard = `<!DOCTYPE html>
             <div class="step-icon">🔄</div>
             <div class="step-content">
               <p class="step-title">Argo CD — Continuous Delivery</p>
-              <p class="step-description">Monitors Git and automatically synchronizes the desired cluster state.</p>
+              <p class="step-description">Monitors the GitOps repository and automatically synchronizes changes.</p>
             </div>
             <span class="step-number">05</span>
           </div>
@@ -420,7 +429,7 @@ const dashboard = `<!DOCTYPE html>
             <div class="step-icon">☸</div>
             <div class="step-content">
               <p class="step-title">Kubernetes — kOps Cluster</p>
-              <p class="step-description">Runs the application using Kubernetes Deployments, Pods and Services.</p>
+              <p class="step-description">Runs the application using Deployments, Pods and NodePort Services.</p>
             </div>
             <span class="step-number">06</span>
           </div>
@@ -429,6 +438,7 @@ const dashboard = `<!DOCTYPE html>
       </section>
 
       <section class="stats">
+
         <div class="stat">
           <div class="stat-value green">2 / 2</div>
           <div class="stat-label">Running Replicas</div>
@@ -441,16 +451,17 @@ const dashboard = `<!DOCTYPE html>
 
         <div class="stat">
           <div class="stat-value">Active</div>
-          <div class="stat-label">Application Status</div>
+          <div class="stat-label">Deployment Status</div>
         </div>
+
       </section>
 
       <footer class="footer">
         <span>Built with Node.js &amp; Express</span>
         <span>Docker · GitHub Actions · Argo CD · Kubernetes</span>
       </footer>
-    </section>
 
+    </section>
   </main>
 </body>
 </html>`
